@@ -37,12 +37,10 @@ const PHASE_ALIASES: Record<string, MoonPhaseName> = {
 };
 
 export type DateParseResult =
-	| { ok: true; date: Date }
-	| { ok: false; error: string };
+	{ ok: true; date: Date } | { ok: false; error: string };
 
 export type PhaseParseResult =
-	| { ok: true; name: MoonPhaseName }
-	| { ok: false; error: string };
+	{ ok: true; name: MoonPhaseName } | { ok: false; error: string };
 
 export function phaseSlug(name: string): string {
 	return name.toLowerCase().replace(/\s+/g, "-");

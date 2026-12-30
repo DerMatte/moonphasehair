@@ -5,6 +5,7 @@ import {
 	getMoonPhaseWithTiming,
 	type MoonPhaseData,
 } from "@/lib/MoonPhaseCalculator";
+import { hasValidBearerToken } from "@/lib/security/bearer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
 	createMoonPhasePostImage,
@@ -155,19 +156,16 @@ const getMissingEnvironment = (dryRun: boolean) => {
 	return required.filter(({ value }) => !value).map(({ name }) => name);
 };
 
-const getErrorMessage = (error: unknown) =>
-	error instanceof Error ? error.message : "Unknown error";
-
 export async function GET(request: NextRequest) {
 	const cronSecret = process.env.CRON_SECRET;
 	if (!cronSecret) {
 		return NextResponse.json(
-			{ error: "CRON_SECRET is not configured" },
-			{ status: 500 },
+			{ error: "Cron job is not configured" },
+			{ status: 503 },
 		);
 	}
 
-	if (request.headers.get("Authorization") !== `Bearer ${cronSecret}`) {
+	if (!hasValidBearerToken(request.headers.get("Authorization"), cronSecret)) {
 		console.error("Unauthorized cron job attempt");
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
@@ -177,12 +175,14 @@ export async function GET(request: NextRequest) {
 		request.nextUrl.searchParams.get("dryRun") === "true";
 	const missingEnvironment = getMissingEnvironment(dryRun);
 	if (missingEnvironment.length > 0) {
+		console.error("Cron environment is missing required variables", {
+			missingCount: missingEnvironment.length,
+		});
 		return NextResponse.json(
 			{
 				error: "Cron environment is not configured",
-				missing: missingEnvironment,
 			},
-			{ status: 500 },
+			{ status: 503 },
 		);
 	}
 
@@ -238,12 +238,12 @@ export async function GET(request: NextRequest) {
 				.maybeSingle();
 
 			if (lookupError) {
+				console.error("Tweet dedup lookup failed", { code: lookupError.code });
 				results.push({
 					type: tweet.type,
 					phase: tweet.phase.name,
 					status: "error",
 					step: "dedup_lookup",
-					error: lookupError.message,
 				});
 				continue;
 			}
@@ -289,12 +289,14 @@ export async function GET(request: NextRequest) {
 		}
 
 		if (reservationError || !reservation) {
+			console.error("Tweet dedup reservation failed", {
+				code: reservationError?.code,
+			});
 			results.push({
 				type: tweet.type,
 				phase: tweet.phase.name,
 				status: "error",
 				step: "dedup_reservation",
-				error: reservationError?.message ?? "Reservation returned no row",
 			});
 			continue;
 		}
@@ -334,13 +336,15 @@ export async function GET(request: NextRequest) {
 				.eq("id", reservation.id);
 
 			if (recordError) {
+				console.error("Failed to record sent tweet", {
+					code: recordError.code,
+				});
 				results.push({
 					type: tweet.type,
 					phase: tweet.phase.name,
 					status: "error",
 					step: "record_post",
 					id: response.data.id,
-					error: recordError.message,
 				});
 				continue;
 			}
@@ -359,15 +363,17 @@ export async function GET(request: NextRequest) {
 				.eq("id", reservation.id)
 				.is("tweet_id", null);
 
+			if (releaseError) {
+				console.error("Failed to release tweet reservation", {
+					code: releaseError.code,
+				});
+			}
+
 			results.push({
 				type: tweet.type,
 				phase: tweet.phase.name,
 				status: "error",
 				step: "post_to_x",
-				error: getErrorMessage(error),
-				...(releaseError
-					? { reservationReleaseError: releaseError.message }
-					: {}),
 			});
 		}
 	}

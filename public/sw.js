@@ -19,7 +19,13 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-	console.log("Notification click received.");
 	event.notification.close();
-	event.waitUntil(clients.openWindow(event.notification.data.url || "/"));
+	const rawUrl = event.notification.data?.url;
+	const safeUrl =
+		typeof rawUrl === "string" &&
+		rawUrl.startsWith("/") &&
+		!rawUrl.startsWith("//")
+			? rawUrl
+			: "/";
+	event.waitUntil(clients.openWindow(safeUrl));
 });

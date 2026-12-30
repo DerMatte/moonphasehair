@@ -79,7 +79,10 @@ test("markdown accept headers are detected without matching HTML browsers", () =
 test("public API and MCP paths stay unauthenticated", () => {
 	assert.equal(isPublicPath("/developers"), true);
 	assert.equal(isPublicPath("/api"), true);
+	assert.equal(isPublicPath("/api/auth/callback"), true);
 	assert.equal(isPublicPath("/mcp"), true);
+	assert.equal(isPublicPath("/mcp/sse"), true);
+	assert.equal(isPublicPath("/mcp-private"), false);
 	assert.equal(isPublicPath("/llms.txt"), true);
 	assert.equal(isPublicPath("/profile"), false);
 	assert.equal(isPublicPath("/api/subscribe"), false);

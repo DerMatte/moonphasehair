@@ -1,3 +1,5 @@
+import { resolveSafeOrigin } from "@/lib/security/origin";
+
 export const PUBLIC_API_CORS_HEADERS = {
 	"Access-Control-Allow-Origin": "*",
 	"Access-Control-Allow-Methods": "GET, OPTIONS",
@@ -41,11 +43,5 @@ export function publicApiError(status: number, error: string) {
 }
 
 export function resolveRequestOrigin(request: Request): string {
-	const url = new URL(request.url);
-	const forwardedHost = request.headers.get("x-forwarded-host");
-	const forwardedProto = request.headers.get("x-forwarded-proto");
-	if (forwardedHost) {
-		return `${forwardedProto ?? url.protocol.replace(":", "")}://${forwardedHost}`;
-	}
-	return url.origin;
+	return resolveSafeOrigin(request);
 }

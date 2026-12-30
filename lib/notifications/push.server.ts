@@ -1,7 +1,8 @@
 import "server-only";
 
-import webpush from "web-push";
+import * as webpush from "web-push";
 import type { NotificationPayload } from "@/lib/notifications/templates";
+import { isValidPushEndpoint } from "@/lib/security/push-endpoint";
 
 export type StoredPushSubscription = {
 	endpoint: string;
@@ -53,15 +54,19 @@ export function parseStoredPushSubscription(
 			? (subscription.keys as Record<string, unknown>)
 			: null;
 
+	const BASE64_URL_KEY_RE = /^[A-Za-z0-9+/_-]+=*$/;
+
 	if (
-		typeof subscription.endpoint !== "string" ||
-		subscription.endpoint.length === 0 ||
-		subscription.endpoint.length > 2048 ||
+		!isValidPushEndpoint(subscription.endpoint) ||
 		!keys ||
 		typeof keys.auth !== "string" ||
 		keys.auth.length === 0 ||
+		keys.auth.length > 256 ||
+		!BASE64_URL_KEY_RE.test(keys.auth) ||
 		typeof keys.p256dh !== "string" ||
-		keys.p256dh.length === 0
+		keys.p256dh.length === 0 ||
+		keys.p256dh.length > 256 ||
+		!BASE64_URL_KEY_RE.test(keys.p256dh)
 	) {
 		return null;
 	}
